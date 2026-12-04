@@ -2,6 +2,7 @@ package com.example.usermanagement.controller;
 
 import com.example.usermanagement.model.User;
 import com.example.usermanagement.model.UserRequest;
+import com.example.usermanagement.model.UserResponse;
 import com.example.usermanagement.model.UserUpdateRequest;
 import com.example.usermanagement.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,8 +34,9 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<User> create(@RequestBody UserRequest request) {
-        User created = userService.save(request);
+    public ResponseEntity<UserResponse> create(@RequestBody UserRequest request) {
+        UserResponse created = userService.save(request);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
