@@ -71,17 +71,37 @@ public class UserService {
         return userResponse;
     }
 
-    public User update(UUID userId, UserUpdateRequest request) {
+    public UserResponse update(UUID userId, UserUpdateRequest request, String loggedInEmail) {
+
         User existing = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "User not found with id: " + userId));
 
-        existing.setFirstName(request.getName());
-        existing.setLastName(request.getLastName());
-        existing.setEmail(request.getEmail());
-        existing.setPhone(request.getPhone());
+        boolean isOwner = existing.getEmail().equals(loggedInEmail);
 
-        return userRepository.save(existing);
+        if (!isOwner) {
+            throw new RuntimeException("Permission to update this user not granted");
+        }
+
+        if (request.getFirstName() != null) existing.setFirstName(request.getFirstName());
+        if (request.getLastName() != null) existing.setLastName(request.getLastName());
+        if (request.getPhone() != null) existing.setPhone(request.getPhone());
+        if (request.getEmail() != null && !request.getEmail().equals(existing.getEmail())) {
+            if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El email ya está en uso");
+            }
+            existing.setEmail(request.getEmail());
+        }
+
+        User savedUser = userRepository.save(existing);
+
+        return UserResponse.builder()
+                .id(savedUser.getId())
+                .firstName(savedUser.getFirstName())
+                .lastName(savedUser.getLastName())
+                .email(savedUser.getEmail())
+                .phone(savedUser.getPhone())
+                .build();
     }
 
     public void delete(UUID userId){
