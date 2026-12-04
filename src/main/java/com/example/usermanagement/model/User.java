@@ -38,7 +38,6 @@ public class User implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        // Convertimos el rol en un GrantedAuthority
         return List.of(new SimpleGrantedAuthority(role));
     }
 
