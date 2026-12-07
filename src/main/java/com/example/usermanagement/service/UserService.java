@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,14 +22,17 @@ import java.util.UUID;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     @Autowired
     public UserService(
             UserRepository userRepository,
-            @Lazy PasswordEncoder passwordEncoder
+            @Lazy PasswordEncoder passwordEncoder,
+            EmailService emailService
     ){
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
     }
 
     public List<User> getAll(){
@@ -47,6 +51,7 @@ public class UserService {
 
 
     public UserResponse save(UserRequest userRequest){
+        String token = UUID.randomUUID().toString();
 
         User user = User.builder()
                 .firstName(userRequest.getFirstName())
@@ -55,20 +60,15 @@ public class UserService {
                 .phone(userRequest.getPhone())
                 .password(passwordEncoder.encode(userRequest.getPassword()))
                 .role(userRequest.getRole() != null ? userRequest.getRole() : "ROLE_USER")
-                .enabled(true)
+                .enabled(false)
+                .verificationToken(token)
+                .tokenExpiration(LocalDateTime.now().plusHours(24))
                 .build();
 
         User savedUser = userRepository.save(user);
+        emailService.sendVerificationEmail(savedUser.getEmail(), token);
 
-        UserResponse userResponse = UserResponse.builder()
-                .id(savedUser.getId())
-                .firstName(savedUser.getFirstName())
-                .lastName(savedUser.getLastName())
-                .email(savedUser.getEmail())
-                .phone(savedUser.getPhone())
-                .build();
-
-        return userResponse;
+        return mapToUserResponse(savedUser);
     }
 
     public UserResponse update(UUID userId, UserUpdateRequest request, String loggedInEmail) {
@@ -95,13 +95,7 @@ public class UserService {
 
         User savedUser = userRepository.save(existing);
 
-        return UserResponse.builder()
-                .id(savedUser.getId())
-                .firstName(savedUser.getFirstName())
-                .lastName(savedUser.getLastName())
-                .email(savedUser.getEmail())
-                .phone(savedUser.getPhone())
-                .build();
+        return mapToUserResponse(savedUser);
     }
 
     public void delete(UUID userId){
@@ -111,5 +105,15 @@ public class UserService {
                         HttpStatus.NOT_FOUND, "User not found with id: " + userId));
 
         userRepository.delete(user);
+    }
+
+    public UserResponse mapToUserResponse(User user){
+        return  UserResponse.builder()
+                .id(user.getId())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .build();
     }
 }
